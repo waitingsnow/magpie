@@ -15,7 +15,9 @@ import (
 	"testing"
 )
 
-// fakeClaude is a Claude.app whose executable, Claude, writes the
+const fixtureExe = "magpie-test-claude"
+
+// fakeClaude is a Claude.app whose executable writes the
 // arguments it was started with to out, and whose icon is one blue PNG.
 func fakeClaude(t *testing.T, root, out string) string {
 	t.Helper()
@@ -28,7 +30,7 @@ func fakeClaude(t *testing.T, root, out string) string {
 	info := `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
 	<key>CFBundleExecutable</key>
-	<string>Claude</string>
+	<string>` + fixtureExe + `</string>
 	<key>CFBundleIconFile</key>
 	<string>electron.icns</string>
 	<key>CFBundleIdentifier</key>
@@ -42,7 +44,7 @@ func fakeClaude(t *testing.T, root, out string) string {
 	}
 	// and the CLAUDE_CONFIG_DIR it was given to out.env
 	exe := "#!/bin/sh\nprintf '%s\\n' \"$@\" > '" + out + "'\nprintf '%s' \"${CLAUDE_CONFIG_DIR-unset}\" > '" + out + ".env'\n"
-	if err := os.WriteFile(filepath.Join(app, "Contents", "MacOS", "Claude"), []byte(exe), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(app, "Contents", "MacOS", fixtureExe), []byte(exe), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	img := image.NewNRGBA(image.Rect(0, 0, 256, 256))
@@ -157,7 +159,7 @@ func TestScriptFindsClaudeMoved(t *testing.T) {
 	fakeClaude(t, filepath.Join(home, "Applications"), out)
 	dir := filepath.Join(home, "iso-3p")
 	s := filepath.Join(home, "run.sh")
-	os.WriteFile(s, []byte(Script(filepath.Join(home, "Gone", "Claude.app"), "Claude", dir, "")), 0o755)
+	os.WriteFile(s, []byte(Script(filepath.Join(home, "Gone", "Claude.app"), fixtureExe, dir, "")), 0o755)
 	if b, err := exec.Command(s).CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, b)
 	}
@@ -181,7 +183,7 @@ func TestScriptQuotes(t *testing.T) {
 	app := fakeClaude(t, home, out)
 	dir := filepath.Join(home, "it's $HOME `x`")
 	s := filepath.Join(home, "run.sh")
-	os.WriteFile(s, []byte(Script(app, "Claude", dir, "")), 0o755)
+	os.WriteFile(s, []byte(Script(app, fixtureExe, dir, "")), 0o755)
 	if b, err := exec.Command(s).CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, b)
 	}
@@ -210,7 +212,7 @@ func TestScriptClaudeConfigDir(t *testing.T) {
 		{"", "/theirs", "/theirs"},
 	} {
 		s := filepath.Join(home, "run.sh")
-		os.WriteFile(s, []byte(Script(app, "Claude", dir, c.claudeDir)), 0o755)
+		os.WriteFile(s, []byte(Script(app, fixtureExe, dir, c.claudeDir)), 0o755)
 		cmd := exec.Command(s)
 		cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + home}
 		if c.env != "" {

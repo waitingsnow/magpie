@@ -18,6 +18,13 @@ func TestAlmaProvidersSeenDecodeOnce(t *testing.T) {
 	var mu sync.Mutex
 	gets, model := 0, "gpt-5.4"
 	asked := func() int { mu.Lock(); defer mu.Unlock(); return gets }
+	var available strings.Builder
+	for i := range 400 {
+		if i > 0 {
+			available.WriteByte(',')
+		}
+		fmt.Fprintf(&available, `{"id":"m-%d","name":"Model %d","capabilityOverrides":{"vision":true,"functionCalling":true}}`, i, i)
+	}
 	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if r.Method != "GET" {
 			return
@@ -26,16 +33,7 @@ func TestAlmaProvidersSeenDecodeOnce(t *testing.T) {
 		gets++
 		m := model
 		mu.Unlock()
-		var b strings.Builder
-		b.WriteString(`[{"id":"mg","name":"magpie","type":"openai","baseURL":"http://x/v1","enabled":true,"models":["` + m + `"],"availableModels":[`)
-		for i := range 400 {
-			if i > 0 {
-				b.WriteString(",")
-			}
-			fmt.Fprintf(&b, `{"id":"m-%d","name":"Model %d","capabilityOverrides":{"vision":true,"functionCalling":true}}`, i, i)
-		}
-		b.WriteString(`]}]`)
-		rw.Write([]byte(b.String()))
+		fmt.Fprintf(rw, `[{"id":"mg","name":"magpie","type":"openai","baseURL":"http://x/v1","enabled":true,"models":[%q],"availableModels":[%s]}]`, m, available.String())
 	}))
 	t.Cleanup(srv.Close)
 	oldAPI, oldFor := almaAPI, almaReadFor
